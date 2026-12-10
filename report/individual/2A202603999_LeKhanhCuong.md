@@ -1,22 +1,25 @@
 # Báo cáo Day 24 · Robot
 
-- Họ tên: **Lê Khánh Cường**; MSSV: **2A202603999**; lớp **K5 L4 Track 4**.
-- Môi trường: Python 3.11.4, NumPy 2.1.3; mô phỏng NumPy 2D, đơn vị m/s/rad.
-- Commit chứa lời giải và chẩn đoán trước reveal: `c158d9ccef758a83c4dc919366ea0ace4a4103aa`. Fingerprint solution: `ef6fb7380bed`.
-- Hiện vật: [JSON](../../src/robot/results.json), [A.csv](../../src/robot/results/A.csv), [B.csv](../../src/robot/results/B.csv), [C.csv](../../src/robot/results/C.csv), [runs.csv](../../src/robot/results/runs.csv).
-- Dùng 4 seed tuning và 4 seed eval sinh từ MSSV; cấu hình được runner chọn trên tuning. Không dùng nhãn eval để điều chỉnh code sau reveal.
-- Có dùng Codex để đọc yêu cầu, hỗ trợ viết TODO/bonus, chạy kiểm tra và tổng hợp báo cáo. Người nộp cần tự kiểm tra, hiểu lời giải và tuân thủ phạm vi dùng AI do Key Coach công bố.
-- Các lượt mô phỏng ghi HEAD nền `4a4051f` trong nhật ký khi code còn ở working tree; fingerprint của lượt cuối là `ef6fb7380bed`. Commit trước reveal ở trên lưu chính xác code này và diagnose; verifier đối chiếu nội dung commit, không chỉ tên commit.
+- Họ tên: **Lê Khánh Cường**
+- MSSV: **2A202603999** · Lớp: **K5 L4 Track 4**
+- Môi trường: Python 3.11.4, NumPy 2.1.3. Đơn vị sử dụng: mét, giây, radian.
+- Lời giải: [robot_lab/solution.py](../../src/robot/robot_lab/solution.py).
+- Kết quả: [results.json](../../src/robot/results.json), [A.csv](../../src/robot/results/A.csv), [B.csv](../../src/robot/results/B.csv), [C.csv](../../src/robot/results/C.csv), [runs.csv](../../src/robot/results/runs.csv).
+- Commit chẩn đoán trước reveal: `c158d9ccef758a83c4dc919366ea0ace4a4103aa`. Hash lời giải: `ef6fb7380bed`.
+
+Tôi thực hiện nhánh Robot với 4 seed tuning và 4 seed eval sinh từ MSSV. Các cấu hình được chọn trên tuning rồi giữ cố định khi chạy eval. Tôi có sử dụng Codex hỗ trợ đọc yêu cầu, viết TODO và bonus, chạy kiểm tra, tổng hợp số liệu và biên tập báo cáo.
 
 ## A · Offset thời gian
 
-Dự đoán ghi lúc **2026-12-10T11:28:06.950121+07:00** (UTC+7), trước lần chạy đầu trong `runs.csv`:
+### Dự đoán ban đầu
 
-> Khi offset LiDAR tăng từ 0 đến 200 ms, bù thời gian bằng NIS sẽ giảm ATE và cải thiện tỷ lệ NIS/NEES trong dải so với nearest hoặc nội suy không bù, đặc biệt ở đoạn robot quay; gyro giảm nhiễu hướng nhưng nhạy với drift.
+Dự đoán A được lưu lúc **11:28:06.950121 ngày 10/12/2026 (UTC+7)**, trước lần chạy A đầu tiên. Tôi dự đoán bù offset LiDAR sẽ giảm ATE và cải thiện tỷ lệ NIS/NEES trong dải, nhất là khi robot quay. Gyro có thể giảm nhiễu hướng nhưng sẽ kém hiệu quả nếu bị trôi. Nội dung gốc và dấu thời gian được giữ trong JSON và nhật ký.
 
-EKF dự báo Euler với Jacobian trạng thái và nhiễu gia số; beacon range–bearing cập nhật Joseph, wrap innovation góc. Gyro được tích phân hình thang; trọng số của các mẫu dùng chung được cộng trước khi bình phương để truyền phương sai. Offset được quét 0–200 ms, bước 10 ms, tối thiểu hóa NIS trung bình trên số đo và odometry trước 18 s, không đọc truth.
+### Cách thực hiện và kết quả
 
-Runner chọn `{'mode': 'compensated', 'use_gyro': False}` theo **ATE trung bình tuning**. Bảng sau là trung bình đều theo hàng seed × offset của từng cấu hình và split; các tỷ lệ không phải NIS/NEES trung bình.
+Tôi dùng EKF dự báo pose từ odometry, cập nhật beacon bằng dạng Joseph và đưa sai số góc về [−π, π). Với gyro, tôi tích phân hình thang và cộng trọng số của các mẫu dùng chung trước khi tính phương sai. Offset được quét từ 0 đến 200 ms, bước 10 ms. Tiêu chí là NIS trung bình nhỏ nhất trên số đo trước giây 18, chỉ sử dụng dữ liệu cảm biến và vị trí beacon đã biết.
+
+Cấu hình được chọn là **compensated, không dùng gyro**, theo ATE trung bình trên tuning. Bảng dưới lấy trung bình đều theo các hàng seed × offset; hai cột cuối là tỷ lệ mẫu nằm trong dải nhất quán.
 
 | Split | Mode | Gyro | n hàng | ATE (m) | NIS trong dải | NEES trong dải |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -28,6 +31,12 @@ Runner chọn `{'mode': 'compensated', 'use_gyro': False}` theo **ATE trung bìn
 | tuning | nearest | False | 20 | 0.06202 | 0.93286 | 0.33392 |
 | tuning | nearest | True | 20 | 0.06895 | 0.81902 | 0.23259 |
 
+Ở cùng cấu hình không dùng gyro, ATE tuning của nearest, interpolated và compensated lần lượt là **0,06202; 0,06276; 0,03003 m**. Bù offset giảm ATE khoảng **51,6%** so với nearest. Tỷ lệ NIS trong dải tăng từ 0,93286 lên 0,94532; NEES tăng từ 0,33392 lên 0,77376. Kết quả này phù hợp với dự đoán ban đầu.
+
+Gyro chưa cải thiện kết quả tổng hợp: ATE tuning của compensated tăng từ 0,03003 lên 0,03631 m khi dùng gyro. Bộ tuning có cả lỗi gyro drift nên thêm cảm biến không đồng nghĩa kết quả luôn tốt hơn. Nội suy không bù cũng chưa tốt hơn nearest trong phép so sánh này; chu kỳ odometry 20 ms nhỏ hơn nhiều so với offset LiDAR đang xét.
+
+Trên eval, tôi chỉ báo cấu hình đã chọn:
+
 | Eval offset (s) | n seed | ATE trung bình (m) | ATE lớn nhất (m) | Offset ước lượng TB (s) |
 | --- | --- | --- | --- | --- |
 | 0.0 | 4 | 0.03837 | 0.06324 | 0.00750 |
@@ -36,19 +45,28 @@ Runner chọn `{'mode': 'compensated', 'use_gyro': False}` theo **ATE trung bìn
 | 0.15 | 4 | 0.04085 | 0.07519 | 0.14750 |
 | 0.2 | 4 | 0.03760 | 0.07519 | 0.18750 |
 
-Minh họa từ hàng eval seed `777788707434177379`, offset Δt = 0.10 s trong A.csv: ATE = 0.02534 m, offset ước lượng = 0.090 s. Giả sử v = 0,5 m/s, ω = 0,4 rad/s, r = 3 m: **vΔt = 0,05 m**, **ωΔt·r = 0,12 m**. Đây là phép xấp xỉ hình học, không phải hai metric đo được. Thành phần quay lớn hơn trong ví dụ này; CSV tổng hợp cả lượt chạy nên không chứng minh riêng sai số ở đoạn quay.
+### Phép tính minh họa
 
-Đối chiếu dự đoán: dùng các hàng compensated so với nearest/interpolated trên tuning trong bảng trên để đánh giá tác dụng bù offset; gyro không được mặc định tốt hơn khi có drift. Chênh lệch giữa nội suy và nearest nhỏ khi chu kỳ odometry chỉ 20 ms; bù offset 100–200 ms có thể quan trọng hơn. Không ngoại suy kết luận từ một seed sang mọi loại lỗi.
+Tôi chọn hàng eval seed `777788707434177379`, Δt = **0,10 s** trong A.csv. Hàng này có offset ước lượng 0,090 s và ATE 0,02534 m.
 
-Với cùng use_gyro=False trên tuning, ATE trung bình nearest/interpolated/compensated lần lượt 0.06202/0.06276/0.03003 m. Bù offset ủng hộ dự đoán giảm ATE trong điều kiện này.
+Với giả định **v = 0,5 m/s**, **ω = 0,4 rad/s**, beacon cách robot **r = 3 m**:
+
+- Sai lệch do tịnh tiến: vΔt = 0,5 × 0,10 = **0,05 m**.
+- Sai lệch do quay, xấp xỉ góc nhỏ: ωΔt·r = 0,4 × 0,10 × 3 = **0,12 m**.
+
+Trong ví dụ này, thành phần do quay lớn hơn thành phần tịnh tiến. Điều đó giải thích vì sao offset đáng chú ý ở đoạn robot rẽ. Hai giá trị trên là phép tính minh họa, còn ATE trong CSV được tổng hợp cả lượt chạy, chưa tách riêng đoạn quay.
 
 ## B · Quỹ đạo và quyết định
 
-Dự đoán ghi lúc **2026-12-10T11:28:07.197272+07:00** (UTC+7), trước lần chạy đầu trong `runs.csv`:
+### Dự đoán ban đầu
 
-> CV dự kiến có FDE thấp trên người đi đều ở horizon 1 s, CTRV có lợi khi quay đều ở 2–3 s, đứng yên có lợi lúc dừng. Luật predictive giảm dừng thừa nhưng có thể tăng dừng sót và độ phủ 3 sigma giảm khi CV sai; tăng C từ 0.1 lên 1.2 m sẽ tăng can thiệp.
+Dự đoán B được lưu lúc **11:28:07.197272 ngày 10/12/2026 (UTC+7)**. Tôi dự đoán CV phù hợp người đi đều ở horizon ngắn; CTRV có lợi khi quay đều ở 2–3 s; static có lợi khi người đứng lại. Với luật dừng, tôi dự đoán predictive giảm dừng thừa nhưng có thể tăng dừng sót; tăng C từ 0,1 lên 1,2 m sẽ làm robot dừng nhiều hơn.
 
-Runner chọn sigma_a = **2.0 m/s²** theo trung bình FDE của CV trên tuning. Cấu hình này cố định khi chạy eval. Bảng ADE/FDE dưới đây gộp eval theo **số quỹ đạo hợp lệ n**, miss là tỷ lệ FDE > 0,5 m; không đưa mẫu thiếu track vào sai số quỹ đạo.
+### So sánh mô hình dự đoán
+
+Runner chọn **σₐ = 2,0 m/s²** theo FDE trung bình của CV trên tuning. Cấu hình này được giữ nguyên trên eval. Tôi dùng ba mô hình: CV ngoại suy vận tốc hiện tại, CTRV ước lượng tốc độ quay từ 1 s lịch sử gần nhất, static giữ nguyên vị trí. Khi ước lượng tốc độ quay, các mẫu gần đứng yên được loại vì hướng vận tốc không ổn định.
+
+Bảng dưới gộp eval theo số quỹ đạo hợp lệ **n**. ADE và FDE có đơn vị mét; miss là tỷ lệ FDE > 0,5 m. Mẫu thiếu track không được đưa vào sai số quỹ đạo.
 
 | Kiểu | Horizon (s) | Mô hình | n | ADE (m) | FDE (m) | Miss |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -89,28 +107,18 @@ Runner chọn sigma_a = **2.0 m/s²** theo trung bình FDE của CV trên tuning
 | walk_stop | 3.0 | cv | 343 | 0.93286 | 2.09989 | 0.95335 |
 | walk_stop | 3.0 | static | 343 | 1.12870 | 2.08750 | 0.89213 |
 
-CV chỉ ngoại suy vận tốc hiện tại; CTRV dùng hồi quy góc vận tốc đã unwrap trên 1 s gần nhất, loại mẫu gần đứng yên; static giữ nguyên vị trí. Vì người đi đều vẫn rẽ gần tường, nhãn `cv` không đồng nghĩa vận tốc bất biến trên mọi horizon. Với người đi–dừng và ngẫu nhiên, không mô hình nào biết trước thời điểm đổi ý.
+Kết quả đáng chú ý:
 
-| Kiểu eval | Horizon (s) | FDE thấp nhất | FDE (m) | CV trừ tốt nhất (m) |
-| --- | --- | --- | --- | --- |
-| cv | 1.0 | cv | 0.41655 | 0.00000 |
-| cv | 2.0 | cv | 0.95662 | 0.00000 |
-| cv | 3.0 | cv | 1.69302 | 0.00000 |
-| ctrv | 1.0 | ctrv | 0.35425 | 0.24126 |
-| ctrv | 2.0 | ctrv | 0.74069 | 1.03216 |
-| ctrv | 3.0 | ctrv | 1.19067 | 2.24872 |
-| walk_stop | 1.0 | cv | 0.48131 | 0.00000 |
-| walk_stop | 2.0 | cv | 1.18604 | 0.00000 |
-| walk_stop | 3.0 | static | 2.08750 | 0.01239 |
-| random_walk | 1.0 | ctrv | 0.74938 | 0.13962 |
-| random_walk | 2.0 | ctrv | 1.79822 | 0.40528 |
-| random_walk | 3.0 | static | 2.66355 | 0.93604 |
+- Với người đi đều, CV có FDE@1s **0,41655 m**, thấp hơn CTRV 0,50021 m và static 1,14839 m. CV cũng có FDE thấp nhất ở 2 và 3 s trong nhóm này.
+- Với người quay đều, CTRV có FDE@2s **0,74069 m** và FDE@3s **1,19067 m**; CV tương ứng là 1,77285 và 3,43939 m. Dự đoán về lợi thế của CTRV được xác nhận trong điều kiện này.
+- Với nhóm đi–dừng, CV tốt hơn ở 1–2 s. Static chỉ nhỉnh hơn CV ở 3 s: 2,08750 so với 2,09989 m. Do chưa tách pha đi và pha dừng, tôi chưa kết luận được static tốt nhất riêng lúc đứng yên.
+- Với người đi ngẫu nhiên, CTRV tốt hơn ở 1–2 s nhưng static có FDE thấp hơn ở 3 s. Các mô hình chưa biết trước thời điểm người đổi hướng nên sai số tăng rõ ở horizon dài.
 
-Bảng mô hình thắng theo FDE là đánh giá sau khi chốt cấu hình, không dùng để thay predictor trên eval. Nó kiểm tra cụ thể dự đoán ban đầu: nếu static thắng ở nhóm walk_stop, điều đó chỉ đúng cho trung bình nhóm có cả pha đi lẫn dừng, không chứng minh static tốt nhất ở mọi pha.
+Người thuộc nhóm `cv` trong world vẫn rẽ khi gần tường, vì vậy nhãn này không có nghĩa vận tốc giữ nguyên suốt mọi quỹ đạo. Kết quả cũng phù hợp với việc xem CV là một baseline cần so sánh nghiêm túc. Bài đọc [Schöller và cộng sự](https://arxiv.org/abs/1903.07933) cho thấy CV có thể cạnh tranh với các mô hình phức tạp trong điều kiện đánh giá của bài. Tôi chỉ đối chiếu nhận định này, không so trực tiếp số liệu giữa hai bộ dữ liệu khác nhau.
 
-Cụ thể, dự đoán CV phù hợp người đi đều được ủng hộ: FDE@1s 0,41655 m, thấp hơn CTRV 0,50021 m và static 1,14839 m. Với người quay đều, CTRV thắng ở 2/3 s (0,74069/1,19067 m so với CV 1,77285/3,43939 m). Static chỉ nhỉnh hơn CV ở walk_stop@3s (2,08750 so với 2,09989 m); chưa tách pha đứng yên nên không đủ bằng chứng xác nhận giả thuyết riêng lúc dừng.
+### Hai luật dừng
 
-Bài đọc [Schöller và cộng sự, What the Constant Velocity Model Can Teach Us About Pedestrian Motion Prediction](https://arxiv.org/abs/1903.07933) cho thấy CV là baseline mạnh trong các đánh giá của bài và cảnh báo vấn đề khái quát hóa. Điều đó không bảo đảm CV thắng trong world có quay đều và đi–dừng này. So sánh cần cùng horizon, tập mẫu và metric; không so trực tiếp con số của lab với benchmark khác.
+Tôi so worst_case và predictive ở cả hai mức C. Worst_case dùng tốc độ người 1,6 m/s, cho khoảng cách bảo vệ 1,59 m khi C=0,1 và 2,69 m khi C=1,2. Predictive thay phần người tiến lại gần bằng dự đoán CV và bất định 3σ theo hướng người–robot.
 
 | C (m) | Luật | n | Nguy hiểm | Dừng sót | Dừng thừa | Thiếu track |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -119,24 +127,32 @@ Bài đọc [Schöller và cộng sự, What the Constant Velocity Model Can Tea
 | 1.2 | predictive | 1792 | 52 | 7 | 445 | 284 |
 | 1.2 | worst_case | 1792 | 52 | 6 | 497 | 284 |
 
-Mẫu số n là tổng cặp người–thời điểm quan sát; nguy hiểm là khoảng cách ground truth nhỏ hơn 0,5 m trong 2 s. Khi thiếu track, runner dừng bảo thủ và vẫn tính mẫu vào n, dừng thừa và nguy hiểm. Do đó không được giải thích dừng sót thấp là tracker luôn quan sát đủ. Luật worst_case dùng v_h = 1,6 m/s, cho khoảng bảo vệ 1,59 m ở C=0,1 và 2,69 m ở C=1,2; predictive thay phần người tiếp cận bằng CV và bất định theo hướng. Tăng C thêm 1,1 m mở rộng vùng dừng, thường đổi ít dừng sót lấy nhiều dừng thừa; 3σ từ covariance không bao hàm toàn bộ sai mô hình.
+Mẫu số **n=1792** là số cặp người–thời điểm quan sát trên eval. Có **52 mẫu nguy hiểm**, được xác định bằng khoảng cách ground truth nhỏ hơn 0,5 m trong 2 s tiếp theo. Khi thiếu track, runner dừng bảo thủ và vẫn giữ mẫu trong thống kê. Cả hai luật có **284/1792 mẫu thiếu track, tương đương 15,85%**.
 
-Trên eval cố định, predictive giảm dừng thừa 341→321 ở C=0,1 và 497→445 ở C=1,2, nhưng tăng dừng sót một mẫu ở mỗi mức C (22→23 và 6→7). Cả hai luật có 284/1792 mẫu thiếu track (15,85%). Khi tăng C, predictive giảm dừng sót 23→7 nhưng tăng dừng thừa 321→445. Đây là đánh đổi đo được, không nên kết luận predictive an toàn hơn chỉ vì ít can thiệp.
+Predictive giảm dừng thừa từ **341 xuống 321** ở C=0,1 và từ **497 xuống 445** ở C=1,2. Tuy nhiên, số dừng sót tăng một mẫu ở mỗi mức C: **22→23** và **6→7**. Khi tăng C, predictive giảm dừng sót **23→7** nhưng tăng dừng thừa **321→445**. Như vậy, dự đoán về đánh đổi giữa dừng sót và dừng thừa được xác nhận; ít lần dừng hơn chưa có nghĩa an toàn hơn.
+
+### Độ phủ một phía 3σ
 
 | Nhóm eval | n hợp lệ | Độ phủ một phía | Độ phủ (%) | Lệch 99,87% (điểm %) |
 | --- | --- | --- | --- | --- |
 | cv_right | 333 | 0.97898 | 97.89790 | -1.97210 |
 | cv_wrong | 1175 | 0.97191 | 97.19149 | -2.67851 |
 
-Độ phủ đo ở horizon 0,65 s theo hướng nối người–robot, chỉ trên mẫu có track. Nhóm cv_wrong gộp CTRV, walk_stop và random_walk. So với 99,87% chỉ có ý nghĩa tham chiếu Gaussian một phía; mẫu tương quan theo thời gian và sai mô hình khiến đây không phải bảo đảm xác suất an toàn. Đối chiếu dự đoán B bằng FDE từng nhóm và số dừng sót/thừa thực tế, không suy chất lượng quyết định chỉ từ ADE.
+Độ phủ được đo ở horizon **0,65 s**, theo hướng nối người–robot và chỉ trên mẫu có track. `cv_right` là người đi đều; `cv_wrong` gộp ba kiểu còn lại. Hai nhóm có độ phủ **97,89790%** và **97,19149%**, đều thấp hơn mốc Gaussian một phía **99,87%**. Nhóm sai mô hình CV còn thấp hơn nhóm đi đều khoảng 0,71 điểm phần trăm.
+
+Kết quả này cho thấy covariance CV chưa mô tả hết sai số thực tế. Các mẫu còn tương quan theo thời gian nên tôi chỉ dùng 99,87% làm mốc tham chiếu. Độ phủ trên mẫu có track cũng chưa phản ánh toàn bộ rủi ro của các mẫu mất track.
 
 ## C · Chẩn đoán
 
-Dự đoán ghi lúc **2026-12-10T11:28:07.459257+07:00** (UTC+7), trước lần chạy đầu trong `runs.csv`:
+### Dự đoán ban đầu
 
-> Trên cùng seed tuning và ngưỡng h, CUSUM dự kiến phát hiện gyro drift tích lũy sớm hơn NIS cửa sổ nhưng có nguy cơ báo giả; lidar jump là thay đổi đột ngột dễ nhận diện qua residual thời gian. So delay, delay_censored và false_alarms_per_min trước khi chốt phương pháp.
+Dự đoán C được lưu lúc **11:28:07.459257 ngày 10/12/2026 (UTC+7)**. Tôi dự đoán CUSUM phát hiện gyro drift sớm hơn NIS cửa sổ ở cùng seed và h, nhưng có thể báo giả nhiều hơn. Tôi cũng dự đoán lidar jump dễ nhận biết qua residual thời gian. Các tiêu chí so sánh là delay, delay_censored và số báo giả mỗi phút.
 
-Residual gồm beacon–bánh xe, gyro–bánh xe và khoảng cách timestamp LiDAR. Chẩn đoán ước lượng nền bằng median/MAD trong 10 s đầu (không quá 1/3 lượt); có sàn nhiễu vật lý 0,02 m/s, 0,006 rad/s, 0,002 s và trung bình nhân quả 5 mẫu cho hai kênh chuyển động. CUSUM tích lũy độ lớn residual chuẩn hóa với ν=1,5; NIS cửa sổ lấy trung bình NIS/2 trên 20 mẫu và định vị lỗi qua residual. Các thay đổi này được kiểm tra trên tuning trước khi chốt, không dựa vào nhãn eval.
+### Phương pháp và kết quả tuning
+
+Tôi sử dụng ba residual: beacon–bánh xe, gyro–bánh xe và khoảng cách timestamp LiDAR. Mức nền được tính bằng median/MAD trong 10 s đầu, tối đa 1/3 lượt chạy. Ba sàn độ phân tán được đặt lần lượt là **0,02 m/s; 0,006 rad/s; 0,002 s** để tránh chia cho giá trị quá nhỏ. Hai kênh chuyển động được lấy trung bình nhân quả 5 mẫu; đây vẫn là các lựa chọn cố định có giới hạn, chưa phải mô hình nhiễu thay đổi theo chuyển động.
+
+CUSUM tích lũy độ lớn residual chuẩn hóa với ν=1,5. NIS cửa sổ lấy trung bình NIS/2 trên 20 mẫu để báo động, rồi dùng residual chuẩn hóa để xác định kênh lỗi. Bảng sau giữ nguyên từng cặp seed và h để so sánh:
 
 | Seed tuning | Phương pháp | h | Chẩn đoán | Onset báo (s) | Delay (s) | Censored | Báo giả/phút | Đúng |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -157,20 +173,7 @@ Residual gồm beacon–bánh xe, gyro–bánh xe và khoảng cách timestamp L
 | 7389482110584979 | cusum | 4.0 | gyro_drift | 13.82151 | 0.17151 | False | 4.80000 | False |
 | 7389482110584979 | cusum | 5.0 | gyro_drift | 13.92151 | 0.17151 | False | 4.80000 | False |
 
-Runner chọn **{'method': 'window', 'h': 4.0}** theo loss tuning = delay + 30×(chẩn đoán sai) + 10×(số sự kiện báo giả). Khi cùng seed và h, đọc từng cặp window/cusum ở bảng trên. Delay của lượt censored là thời gian còn lại đến hết mô phỏng, không phải một lần phát hiện thành công. Lượt sạch có delay=0 không có nghĩa phát hiện tức thì.
-
-Diagnose lúc **2026-12-10T11:35:32.846571+07:00**; commit **`c158d9ccef758a83c4dc919366ea0ace4a4103aa`** chứa đúng solution và diagnose chưa reveal; reveal lúc **2026-12-10T11:35:57.972440+07:00**. Bảng sau chỉ dùng cấu hình đã chốt trên eval:
-
-| Seed eval | Lỗi thật | Onset thật (s) | Chẩn đoán | Onset báo (s) | Đúng | Delay (s) | Censored | Báo giả/phút |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 777788707434177379 | wheel_slip | 19.53702 | none | — | False | 40.46298 | True | 0.00000 |
-| 16413126701385729939 | wheel_slip | 23.11273 | none | — | False | 36.88727 | True | 0.00000 |
-| 4511778106596206255 | wheel_slip | 24.73226 | none | — | False | 35.26774 | True | 0.00000 |
-| 5983675640414496342 | lidar_jump | 19.72628 | gyro_drift | 27.75130 | False | 40.27372 | True | 0.00000 |
-
-Dự đoán về đánh đổi được kiểm tra bằng bảng tuning: CUSUM có thể bắt residual tích lũy sớm hơn nhưng nhạy với nhiễu và các đoạn quay; NIS cửa sổ có thể bỏ sót wheel slip hoặc lidar jump nếu EKF hấp thụ sai lệch hoặc NIS chỉ tăng ngắn. Một sự kiện cùng loại xuất hiện sau lỗi thật vẫn có thể cho detected=True trong khi chẩn đoán đầu tiên sai hoặc quá sớm; phải đọc correct cùng delay_censored, không chỉ delay. Không sửa code sau reveal để cải thiện bảng eval.
-
-Kết luận thực nghiệm C: ở seed gyro_drift tuning và h=4, CUSUM có sự kiện đúng loại sau onset trễ 2,93241 s so với window 15,73241 s, nhưng chẩn đoán đầu của CUSUM đã báo quá sớm lúc 16,33241 s nên correct=False. CUSUM còn báo giả trên lượt sạch. Vì vậy dự đoán báo nhanh được ủng hộ về sự kiện hậu onset, không được hiểu là chẩn đoán đầu chính xác hơn. Nhận định lidar jump dễ nhận diện không thành công với cấu hình window đã chọn: seed tuning jump bị nhận là gyro_drift, dù CUSUM có sự kiện lidar_jump sau onset 0,17151 s. Trên eval, window bỏ sót cả 3 wheel_slip, nhận sai lidar_jump thành gyro_drift: **độ đúng 0/4; censored 4/4; delay lớn nhất 40,46298 s**. Không có báo giả trước onset không có nghĩa bộ chẩn đoán tốt. Hướng nghiên cứu tiếp theo là kiểm soát nhiễu phụ thuộc chuyển động và xác nhận tín hiệu liên tục, cần một tập eval mới chưa mở nhãn trước khi đánh giá cải tiến.
+Tóm tắt trên tuning:
 
 | Tuning phương pháp | h | Số censored/3 lượt lỗi | Đúng/4 | Báo giả/phút TB | Loss TB |
 | --- | --- | --- | --- | --- | --- |
@@ -179,12 +182,41 @@ Kết luận thực nghiệm C: ở seed gyro_drift tuning và h=4, CUSUM có s�
 | cusum | 4.0 | 0 | 0 | 3.40000 | 52.07503 |
 | cusum | 5.0 | 0 | 0 | 3.15000 | 49.62503 |
 
+Runner chọn **window, h=4** theo loss trung bình nhỏ nhất: **36,43310**. Công thức loss là delay + 30×(chẩn đoán sai) + 10×(số sự kiện báo giả), tính theo từng lượt. Lượt sạch có delay=0 chỉ là quy ước chấm, không phải phát hiện tức thì. Với lượt có lỗi nhưng chưa phát hiện, delay_censored=True và delay bằng thời gian còn lại đến cuối mô phỏng.
+
+Ở seed gyro_drift tuning và h=4, CUSUM có sự kiện đúng loại sau onset với độ trễ **2,93241 s**, sớm hơn window **15,73241 s**. Tuy nhiên, chẩn đoán đầu tiên của CUSUM đã báo quá sớm lúc **16,33241 s**, nên vẫn bị chấm sai. CUSUM còn báo giả trên lượt sạch. Dự đoán báo sớm được xác nhận về sự kiện sau onset, nhưng chưa đồng nghĩa chẩn đoán đầu tiên chính xác hơn.
+
+Với lidar jump, CUSUM có sự kiện đúng loại sau onset **0,17151 s** nhưng chẩn đoán đầu tiên vẫn sai. Window nhận nhầm thành gyro_drift. Vì vậy, dự đoán lidar jump dễ nhận diện chưa được xác nhận ở mức chẩn đoán cuối cùng của bài.
+
+### Chẩn đoán trước reveal và kết quả eval
+
+Tôi lưu diagnose lúc **11:35:32.846571**, commit **c158d9c**, rồi mới reveal lúc **11:35:57.972440**, cùng ngày 10/12/2026, UTC+7. Commit này chứa đúng lời giải và chẩn đoán khi chưa mở nhãn. Các lượt chạy trước đó ghi HEAD nền `4a4051f` vì code còn ở working tree; hash lời giải của lượt cuối vẫn là `ef6fb7380bed`, khớp nội dung đã commit trước reveal.
+
+Trên eval, tôi giữ nguyên cấu hình window, h=4:
+
+| Seed eval | Lỗi thật | Onset thật (s) | Chẩn đoán | Onset báo (s) | Đúng | Delay (s) | Censored | Báo giả/phút |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 777788707434177379 | wheel_slip | 19.53702 | none | — | False | 40.46298 | True | 0.00000 |
+| 16413126701385729939 | wheel_slip | 23.11273 | none | — | False | 36.88727 | True | 0.00000 |
+| 4511778106596206255 | wheel_slip | 24.73226 | none | — | False | 35.26774 | True | 0.00000 |
+| 5983675640414496342 | lidar_jump | 19.72628 | gyro_drift | 27.75130 | False | 40.27372 | True | 0.00000 |
+
+Kết quả C chưa đạt: **0/4 chẩn đoán đúng**, cả **4/4 lượt đều censored**. Ba lỗi wheel_slip bị bỏ sót; lidar_jump bị nhận nhầm thành gyro_drift. Giá trị delay lớn nhất **40,46298 s** là thời gian theo dõi còn lại của một lượt chưa phát hiện, không phải độ trễ của một lần phát hiện thành công.
+
+NIS cửa sổ ít báo giả trên tuning nên được chọn, nhưng khả năng phát hiện wheel_slip và lidar_jump chưa tốt. Một khả năng là EKF hấp thụ một phần sai lệch hoặc NIS tăng chưa đủ lâu để vượt ngưỡng trung bình cửa sổ. Đây là giải thích về cơ chế, chưa phải kết luận đã kiểm chứng bằng thí nghiệm riêng. Tôi giữ nguyên lời giải sau reveal. Nếu cải tiến tiếp, cần kiểm tra nhiễu theo trạng thái chuyển động và đánh giá trên bộ eval mới chưa mở nhãn.
+
 ## Giới hạn và tái lập
 
-1. World mô phỏng 2D với beacon cố định và Gaussian; chưa bao gồm nhiễu lệch phân bố, hiệu chuẩn không gian sai hay động lực học robot thật. Các luật dừng rút gọn không phải chứng nhận an toàn.
-2. Chỉ 4 seed eval, các cửa sổ chồng lấn và mẫu tương quan; tỷ lệ nhất quán/độ phủ không phải kiểm định độc lập hay bảo đảm tổng quát. Sai mô hình chuyển động không được biểu diễn hết trong covariance CV.
-3. Offset được coi là hằng trong 18 s đầu. Drift/jump về sau và nhiễu odometry khi rẽ có thể gây nhầm cảm biến; sàn MAD và lựa chọn cửa sổ không thích nghi mọi môi trường.
-4. B đánh giá quỹ đạo trên mẫu có track; bảng luật dừng mới giữ mẫu thiếu track. Metric tổng hợp verifier dùng trường hợp xấu nhất trên eval, khác trung bình mô tả ở A/B.
+### Giới hạn
+
+- Bài chạy trong world 2D với beacon cố định, chưa bao gồm đầy đủ sai hiệu chuẩn, nhiễu thực tế và động lực học robot thật. Hai luật dừng là mô hình rút gọn phục vụ lab.
+- Chỉ có 4 seed eval; các cửa sổ chồng lấn và mẫu tương quan theo thời gian. Tỷ lệ nhất quán và độ phủ chưa phải bảo đảm cho các môi trường khác.
+- Offset được xem là hằng trong 18 s đầu. Các lỗi trôi hoặc nhảy thời gian xuất hiện về sau có thể làm chẩn đoán nhầm kênh.
+- Sai số quỹ đạo B chỉ tính trên mẫu có track. Tôi báo thêm mẫu thiếu track trong bảng luật dừng để tránh bỏ qua phần dữ liệu này.
+
+### Các chỉ số tổng hợp
+
+Bảng dưới dùng đúng cách tổng hợp của verifier: lấy sai số, delay và báo giả lớn nhất trên eval; lấy các tỷ lệ nhất quán, HOTA và IDF1 thấp nhất; độ đúng chẩn đoán tính trên cả 4 seed. Riêng FDE là giá trị lớn nhất giữa các seed của FDE CV đã được trung bình đều theo nhóm chuyển động × horizon trong từng seed. Cách gộp này khác bảng B ở trên, vốn tính theo số quỹ đạo n.
 
 | Metric tổng hợp eval | Giá trị |
 | --- | --- |
@@ -198,39 +230,34 @@ Kết luận thực nghiệm C: ở seed gyro_drift tuning và h=4, CUSUM có s�
 | detection_delay | 40.46298 |
 | false_alarms_per_min | 0.00000 |
 
-### Bonus có bằng chứng
+ATE và FDE có đơn vị mét, detection_delay có đơn vị giây, false_alarms_per_min là số sự kiện/phút; các chỉ số còn lại là tỷ lệ hoặc điểm không có đơn vị. Kết quả A và B đạt các ngưỡng tự kiểm của lab. C còn hai WARN về độ đúng và thời gian phát hiện.
 
-Lời giải nằm trong [robot_lab/solution.py](../../src/robot/robot_lab/solution.py). `nis_statistic`/`nees_statistic` dùng giải hệ tuyến tính với toàn bộ covariance; `gate_and_associate` thêm dummy riêng và chi phí đủ lớn để ưu tiên số cặp hợp lệ trước tổng chi phí. `innovation_whiteness` trừ trung bình từng kênh, chuẩn hóa tự tương quan và báo fail khi ít nhất 4 lag vượt ±1,96/√N. Các thân hàm nằm trọn trong khối TODO/BONUS; giữ nguyên mã chấm, mô phỏng và chữ ký hàm.
+### Bonus
 
-- `ci_heading`: hai heading 179° và −179°, cùng phương sai 0,04 rad², cho -3.14159265 rad và phương sai 0.04000 rad². CI giữ mức bất định khi tương quan chưa biết; không thu nhỏ như giả định độc lập.
-- `retrodict`: với x_cũ=[0,1], P_cũ=diag(0,5;0,2), F=[[1,1],[0,1]], Q=0,01I, z=0,2, H=[1,0], R=0,1, trạng thái hiện tại sau cập nhật là [1.1666666666666667, 1.0], covariance [[0.2933333333333334, 0.2], [0.2, 0.21000000000000002]]. Unit test đối chiếu với cập nhật quá khứ rồi replay, dung sai 1e-10; cần F khả nghịch và P−Q PSD.
-- `cusum_delay`: seed=4, cùng chuỗi nhiễu Gaussian chuẩn, lỗi bắt đầu 10 s, 10 Hz trong 120 s; slopes=[0.01, 0.03, 0.1] cho delay=[2.8000000000000007, 2.8000000000000007, 2.4000000000000004] s. Kết quả tái lập và dốc mạnh nhất báo sớm hơn dốc nhỏ nhất trong ví dụ. Đây là một seed minh họa; báo giả có thể xảy ra trước onset, không khẳng định delay giảm nghiêm ngặt ở mọi dốc hoặc seed.
-- Các bonus chỉ được kiểm tra độc lập; runner A–C không tự động tích hợp CI hay retrodiction vào pipeline. Không làm nhánh AV hoặc Data-VF trong bài này.
+Tôi hoàn thành ba hàm bonus và kiểm tra độc lập với pipeline A–C:
 
-### Lệnh tái lập
+- **ci_heading:** hai heading 179° và −179°, cùng phương sai 0,04 rad², cho heading −π rad và phương sai vẫn là 0,04 rad². CI giữ mức bất định khi tương quan chéo chưa biết.
+- **retrodict:** với x_cũ=[0,1], P_cũ=diag(0.5,0.2), F=[[1,1],[0,1]], Q=0.01I, z=0.2, H=[1,0], R=0.1, kết quả hiện tại là x=[1.166667,1.000000], P=[[0.293333,0.200000],[0.200000,0.210000]]. Test đối chiếu với cập nhật ở quá khứ rồi replay, dung sai 1e-10. Điều kiện áp dụng là F khả nghịch và P−Q xác định không âm.
+- **cusum_delay:** cùng nhiễu Gaussian chuẩn, seed=4, lỗi bắt đầu ở 10 s, lấy mẫu 10 Hz trong 120 s. Các dốc 0.01/0.03/0.1 cho delay **2,8/2,8/2,4 s**. Ví dụ này tái lập được và dốc mạnh nhất báo sớm hơn dốc nhỏ nhất. Đây chỉ là một seed; hàm lấy mẫu báo động đầu tiên từ onset trở đi, chưa loại ảnh hưởng của trạng thái CUSUM tích lũy trước onset.
 
-Chạy từ `src/robot/`, giữ nguyên lịch sử chẩn đoán và các dự đoán đã ghi:
+CI và retrodiction chưa được tích hợp vào A–C, nên tôi không dùng kết quả bonus để giải thích mức cải thiện của pipeline chính. Bài này không thực hiện nhánh AV và Data-VF.
+
+### Lệnh và kết quả kiểm tra
+
+Từ thư mục `src/robot/`, tôi sử dụng:
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 -m pytest -q tests
 .\.venv\Scripts\python.exe -X utf8 verify.py --mssv 2A202603999 --rerun
 ```
 
-Lượt `all` trước reveal sinh lại A–C và diagnose; sau đó commit rồi mới reveal theo CHECKPOINTS.md. Không xóa nhật ký để chạy lại quy trình. Để kiểm tái lập trên hồ sơ đã nộp, dùng verifier ở trên; không cần và không được tạo lại chẩn đoán sau reveal.
+Lượt `all` tạo A–C và diagnose, sau đó tôi commit rồi mới reveal. Nhật ký giữ cả lượt lỗi mã hóa đầu ra Windows xảy ra sau khi A đã ghi thành công. Tôi chạy lại `all` bằng `-X utf8`, giữ nguyên runner và toàn bộ lịch sử chạy.
 
-Nhật ký giữ cả lượt `all` lỗi mã hóa đầu ra Windows sau khi A đã ghi thành công; đã khắc phục bằng `-X utf8` rồi chạy lại đúng lệnh. Không sửa runner hoặc xóa lượt lỗi. Trước chạy thí nghiệm đã có 56 test PASS, 1 SKIP; phần SKIP cần TRACK4_SIM bên ngoài để đối chiếu metric gốc, không phải bonus chưa làm.
-
-### Kết quả verifier cuối
+Kết quả kiểm tra: **56 test PASS, 1 SKIP**. Test bị bỏ qua cần nguồn metric Track 4 bên ngoài qua biến TRACK4_SIM; cả ba test bonus đều đã chạy. Verifier kiểm tra **54/54 mục PASS**, gồm chạy lại A–C với dung sai 1e-4 và chạy lại diagnose. Hai cảnh báo hiệu năng còn lại:
 
 ```text
 [WARN] Ngưỡng diagnosis_accuracy — 0.00000 / ≥ 0.4
 [WARN] Ngưỡng detection_delay — 40.46298 / ≤ 19.477
-[PASS] pytest TODO; bonus được skip — 56 passed, 1 skipped in 7.09s
-[PASS] Chạy lại TN A, dung sai 0.0001
-[PASS] Chạy lại TN B, dung sai 0.0001
-[PASS] Chạy lại TN C, dung sai 0.0001
-[PASS] Chạy lại diagnose không dùng ground truth
-54/54 mục PASS
 ```
 
-WARN được giữ nguyên để báo giới hạn hiệu năng; không sửa JSON/CSV để làm đẹp số. Các tỷ lệ trong báo cáo mô tả dữ liệu thực tế, không cam kết điểm chấm thủ công.
+Như vậy, bài tái lập được và đúng quy trình lưu chẩn đoán, nhưng phần phát hiện lỗi C còn hạn chế như đã phân tích ở trên.
