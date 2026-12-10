@@ -9,3 +9,4 @@ time,command,commit,solution_sha,outcome
 2026-12-10T11:35:27.042799+07:00,C,4a4051f,ef6fb7380bed,ok; lần 1
 2026-12-10T11:35:32.892453+07:00,diagnose,4a4051f,ef6fb7380bed,ok
 2026-12-10T11:35:32.918504+07:00,all,4a4051f,ef6fb7380bed,ok
+2026-12-10T11:35:57.994727+07:00,reveal,c158d9ccef758a83c4dc919366ea0ace4a4103aa,ef6fb7380bed,ok

@@ -15,7 +15,7 @@ False,35.0,True,False,"{""fault"": ""gyro_drift"", ""onset"": 27.771513838623992
 False,35.0,True,False,"{""fault"": ""gyro_drift"", ""onset"": 27.771513838623992}",0.0,5.0,65.0,window,7389482110584979,tuning
 False,0.17151383862399072,False,True,"{""fault"": ""gyro_drift"", ""onset"": 13.821513838623995}",4.8,4.0,50.171513838623994,cusum,7389482110584979,tuning
 False,0.17151383862399072,False,True,"{""fault"": ""gyro_drift"", ""onset"": 13.921513838623994}",4.8,5.0,50.171513838623994,cusum,7389482110584979,tuning
-,,,,"{""fault"": ""none"", ""onset"": null}",,4.0,,window,777788707434177379,eval
-,,,,"{""fault"": ""none"", ""onset"": null}",,4.0,,window,16413126701385729939,eval
-,,,,"{""fault"": ""none"", ""onset"": null}",,4.0,,window,4511778106596206255,eval
-,,,,"{""fault"": ""gyro_drift"", ""onset"": 27.751298036148903}",,4.0,,window,5983675640414496342,eval
+False,40.462976427640854,True,False,"{""fault"": ""none"", ""onset"": null}",0.0,4.0,70.46297642764085,window,777788707434177379,eval
+False,36.887271101934836,True,False,"{""fault"": ""none"", ""onset"": null}",0.0,4.0,66.88727110193483,window,16413126701385729939,eval
+False,35.267735539123706,True,False,"{""fault"": ""none"", ""onset"": null}",0.0,4.0,65.2677355391237,window,4511778106596206255,eval
+False,40.273723052009274,True,False,"{""fault"": ""gyro_drift"", ""onset"": 27.751298036148903}",0.0,4.0,70.27372305200927,window,5983675640414496342,eval
